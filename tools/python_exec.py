@@ -18,10 +18,11 @@ from tools._progress import progress as _progress
 from tools._sandbox import RealSandboxBackend, build_sandbox_profile
 from tools._truncate import truncate_with_save
 from tools._diagnostics import Diagnostic, append_diagnostic, classify_exception, classify_process_failure, flatten_exception
+from tools._execution_limits import MAX_SYNC_TIMEOUT_SECONDS
 
 _SANDBOX_BACKEND = RealSandboxBackend()
 
-_TIMEOUT_DEFAULT = 120  # data analysis ใช้เวลานานกว่า bash
+_TIMEOUT_DEFAULT = MAX_SYNC_TIMEOUT_SECONDS
 _MAX_CHARS_DEFAULT = 10_000
 
 # skills/ คือจุดเดียวที่ python_exec เขียน legitimate นอก workspace (/build skill เขียน skills/<name>.md)
@@ -64,6 +65,12 @@ def _python_exec_impl(code: str, timeout: int = _TIMEOUT_DEFAULT, max_chars: int
     if not code or not code.strip():
         return append_diagnostic(
             "[error] code is required",
+            Diagnostic("tool_validation", "tool", False),
+        )
+    if timeout > MAX_SYNC_TIMEOUT_SECONDS:
+        return append_diagnostic(
+            f"[error] python_exec timeout must be <= {MAX_SYNC_TIMEOUT_SECONDS}s; "
+            "split long analysis into bounded calls",
             Diagnostic("tool_validation", "tool", False),
         )
     script = None

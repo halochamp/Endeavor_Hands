@@ -111,6 +111,27 @@ class SandboxBackendTests(unittest.TestCase):
             self.assertIn(f'(allow file-write-unlink (subpath "{source}"))', profile)
             self.assertNotIn(f'(allow file-write-unlink (subpath "{td}"))', profile)
 
+    def test_bash_rejects_timeout_above_sync_bridge_limit_without_spawning(self) -> None:
+        from tools import bash
+
+        with mock.patch.object(bash._SANDBOX_BACKEND, "run") as run:
+            rejected = bash._bash_impl("printf should-not-run", timeout=91)
+
+        self.assertIn("timeout must be <= 90s", rejected)
+        self.assertIn("bash_bg(action='start'", rejected)
+        self.assertIn("code=tool_validation", rejected)
+        run.assert_not_called()
+
+    def test_bash_allows_timeout_at_sync_bridge_limit(self) -> None:
+        from tools import bash
+
+        completed = subprocess.CompletedProcess(["bash"], 0, "ok\n", "")
+        with mock.patch.object(bash._SANDBOX_BACKEND, "run", return_value=completed) as run:
+            result = bash._bash_impl("printf ok", timeout=90)
+
+        self.assertEqual(result, "ok")
+        self.assertEqual(run.call_args.kwargs["timeout"], 90)
+
     def test_bash_safe_move_uses_scoped_unlink_and_temp_python_cache(self) -> None:
         import config
         from tools import bash
@@ -152,6 +173,7 @@ class SandboxBackendTests(unittest.TestCase):
             def fake_run(argv, **kwargs):
                 captured["profile"] = kwargs["profile"]
                 captured["env"] = kwargs["env"]
+                captured["timeout"] = kwargs["timeout"]
                 return subprocess.CompletedProcess(argv, 0, "ok\n", "")
 
             old_workspace = config.WORKSPACE
@@ -168,6 +190,26 @@ class SandboxBackendTests(unittest.TestCase):
             self.assertTrue(
                 str(captured["env"]["PYTHONPYCACHEPREFIX"]).startswith("/private/tmp/endeavor-hands-pycache-")
             )
+            self.assertEqual(captured["timeout"], 90)
+
+    def test_python_exec_rejects_timeout_above_sync_bridge_limit_without_spawning(self) -> None:
+        import config
+        from tools import python_exec
+
+        with tempfile.TemporaryDirectory(prefix="endeavor-python-timeout-", dir="/private/tmp") as td:
+            old_workspace = config.WORKSPACE
+            config.WORKSPACE = td
+            try:
+                with mock.patch.object(python_exec._SANDBOX_BACKEND, "run") as run:
+                    rejected = python_exec._python_exec_impl("print('no')", timeout=91)
+            finally:
+                config.WORKSPACE = old_workspace
+
+        self.assertIn("timeout must be <= 90s", rejected)
+        self.assertIn("split long analysis", rejected)
+        self.assertIn("code=tool_validation", rejected)
+        self.assertEqual(list(Path(td).glob("._exec_*.py")), [])
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

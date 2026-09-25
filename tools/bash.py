@@ -5,6 +5,7 @@ from tools._truncate import truncate_with_save
 from tools._diagnostics import Diagnostic, append_diagnostic, classify_exception, classify_process_failure, flatten_exception
 from tools._sandbox import RealSandboxBackend, build_sandbox_profile
 from tools._safe_move_capability import trusted_safe_move_invocation
+from tools._execution_limits import MAX_SYNC_TIMEOUT_SECONDS
 
 _SANDBOX_BACKEND = RealSandboxBackend()
 
@@ -26,6 +27,14 @@ def _bash_impl(command: str, timeout: int = 30) -> str:
     if not command:
         return append_diagnostic(
             "[error] command is required",
+            Diagnostic("tool_validation", "tool", False),
+        )
+
+    if timeout > MAX_SYNC_TIMEOUT_SECONDS:
+        return append_diagnostic(
+            f"[error] bash timeout must be <= {MAX_SYNC_TIMEOUT_SECONDS}s; "
+            "start this long-running command with bash_bg(action='start', command=...) "
+            "and poll it with bash_bg(action='status', job_id=...) instead",
             Diagnostic("tool_validation", "tool", False),
         )
 

@@ -183,6 +183,10 @@ def bash(command: str, timeout: int = 30) -> str:
 
     NETWORK — basic read-only checks (ping, netstat, ifconfig, arp) are fine via bash.
 
+    TIME LIMIT — synchronous `bash` accepts timeout up to 90 seconds. For a test, build,
+    download, or other command that may run longer, use `bash_bg(action="start", command=...)`
+    and poll `bash_bg(action="status", job_id=...)`; this keeps the MCP bridge responsive.
+
     FILE SEARCH — cwd = workspace/, so relative paths (find ., ls) only search there. Elsewhere on
     the machine, use absolute paths or ~:
       mdfind -name "keyword"                              -> macOS Spotlight, whole-disk, fastest, try first
@@ -285,7 +289,7 @@ def bash_bg(action: str, command: str = "", job_id: str = "") -> str:
 # ── python_exec ───────────────────────────────────────────────────────────
 @mcp.tool()
 @_logged("python_exec")
-def python_exec(code: str, timeout: int = 120, max_chars: int = 10_000) -> str:
+def python_exec(code: str, timeout: int = 90, max_chars: int = 10_000) -> str:
     """Run Python code (cwd = workspace) using the SAME interpreter that runs this server — data
     analysis (pandas), statistics (scipy.stats), regression/time-series (statsmodels), machine
     learning (sklearn).
@@ -294,6 +298,9 @@ def python_exec(code: str, timeout: int = 120, max_chars: int = 10_000) -> str:
 
     Only stdout (print(...)) reaches you back — a computed value that's never printed is invisible
     and shows up as "(no output)".
+
+    TIME LIMIT — Python runs synchronously and accepts timeout up to 90 seconds. Split longer
+    analysis into bounded calls so the MCP bridge remains responsive.
 
     CAPABILITIES:
       Data analysis: pandas — read CSV/Excel/JSON, filter/groupby/aggregate, .describe()/.corr()
