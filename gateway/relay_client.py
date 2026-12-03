@@ -65,6 +65,12 @@ def _hands_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith(_GATEWAY_ENV_PREFIXES)}
 
 
+# One JSON-RPC message is one line on Hands' stdout. asyncio's default line limit is 64 KiB, and a single long tool
+# result (a 34k-char python_exec output is ~69 KB) used to raise ValueError, drop the relay and give Gemini a 503.
+# 16 MiB matches uvicorn's default WebSocket message limit on the gateway side.
+_STDOUT_LINE_LIMIT = 16 * 1024 * 1024
+
+
 class StdioMCPBridge:
     def __init__(self) -> None:
         python = os.getenv("ENDEAVOR_PYTHON", sys.executable)
@@ -83,6 +89,7 @@ class StdioMCPBridge:
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=None,
+            limit=_STDOUT_LINE_LIMIT,
         )
 
     async def stop(self) -> None:

@@ -78,8 +78,8 @@ with the owner password on the page that opens, then approve. It should show *Co
 cd gateway && ../.venv/bin/python -m pytest -p no:cacheprovider -q tests
 ```
 
-12 tests, no network and no model: OAuth flow (DCR, PKCE, owner login, consent, resource binding, rotation),
-token/secret hashing, the relay's environment scrubbing, the consent page's CSP, and `stack_start.sh`/`stack_stop.sh`
+13 tests, no network and no model: OAuth flow (DCR, PKCE, owner login, consent, resource binding, rotation),
+token/secret hashing, the relay's environment scrubbing, the consent page's CSP, long tool results through the relay, and `stack_start.sh`/`stack_stop.sh`
 on stubs (spare port, no internet). `test_stack_start.py` skips itself if a real gateway is running, because
 `stack_stop.sh` would stop it.
 
