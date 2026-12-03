@@ -25,6 +25,13 @@ privately, and coordinate disclosure after a fix is available.
   connection this Mac makes out to OpenAI; nothing needs to be exposed on an
   inbound port. The MCP server itself talks stdio only, to the local
   `tunnel-client` process — it does not listen on any network port.
+- **The optional Gemini Web gateway (`gateway/`) is the exception to "outbound-only".** It listens on `127.0.0.1`
+  and, through a Cloudflare Tunnel you create, publishes an HTTPS URL on your own domain. It exposes every tool to
+  whoever holds a valid OAuth token. Controls: owner password (scrypt) + consent page, PKCE S256, tokens bound to the
+  resource (RFC 8707), 1 h access / 7 d rotating refresh tokens, rate limits, Host check, and the relay strips every
+  gateway variable from the Hands process environment. It is off unless started (`gateway/stack_start.sh`); stop it
+  with `gateway/stack_stop.sh`. Accepted risk: anyone who obtains the owner password can approve a client, so use a
+  long unique password and keep the gateway stopped when unused. Details: [gateway/README.md](gateway/README.md).
 - **File scope defaults to `~/Desktop`** (`V2_WORKSPACE`). Files can be read,
   created, and edited there. A curated list of protected paths (SSH/AWS/GPG
   keys, Keychain, browser/app credential stores, this repo's own runtime
@@ -105,6 +112,13 @@ shell, รัน Python, อ่าน/เขียน/แก้ไฟล์, แ
   อินเทอร์เน็ตเข้าถึงเลย ตัว MCP server เองคุยผ่าน stdio กับ
   `tunnel-client` ที่รันอยู่ในเครื่องเท่านั้น — ไม่ listen พอร์ตเครือข่าย
   ใดๆ
+- **gateway ของ Gemini Web (`gateway/`, ทางเลือก) เป็นข้อยกเว้นของ "ขาออกเท่านั้น"** มัน listen ที่ `127.0.0.1` และเผยแพร่
+  URL HTTPS บนโดเมนของคุณผ่าน Cloudflare Tunnel ที่คุณสร้างเอง เปิดให้ผู้ถือ OAuth token ที่ใช้ได้เข้าถึงทุก tool
+  มาตรการ: รหัสผ่านเจ้าของ (scrypt) + หน้า consent, PKCE S256, token ผูกกับ resource (RFC 8707),
+  access token 1 ชม. / refresh token หมุนเวียน 7 วัน, rate limit, ตรวจ Host และ relay ตัดตัวแปรของ gateway ทุกตัวออกจาก env
+  ของ process Hands ปิดอยู่เว้นแต่คุณสั่งเปิด (`gateway/stack_start.sh`) ปิดด้วย `gateway/stack_stop.sh` ความเสี่ยงที่ยอมรับ:
+  ใครได้รหัสผ่านเจ้าของจะอนุมัติ client ได้ จึงควรใช้รหัสยาวและไม่ซ้ำ และปิด gateway เมื่อไม่ใช้
+  รายละเอียด: [gateway/README.md](gateway/README.md)
 - **ขอบเขตไฟล์ default อยู่ที่ `~/Desktop`** (`V2_WORKSPACE`) อ่าน, สร้าง,
   และแก้ไฟล์ได้ในนั้น มีรายการ path คุ้มครองที่กำหนดไว้ (SSH/AWS/GPG key,
   Keychain, ที่เก็บ credential ของ browser/แอป, runtime token ของ repo

@@ -12,7 +12,9 @@ Codex would, so you keep shipping while Codex's quota resets.
 
 A small, macOS-native MCP server for controlling this Mac from an MCP client.
 It deliberately keeps only the local-machine primitives; ChatGPT is the agent
-that plans and interprets results.
+that plans and interprets results. **Gemini Web can drive the same server too**
+through an optional, separate gateway — see
+[Connect this server to Gemini Web](#connect-this-server-to-gemini-web-optional).
 
 ## Design philosophy: few tools, high capability
 
@@ -63,9 +65,12 @@ flowchart LR
     H --> H1["Another MCP server<br/>you configure"]
 ```
 
-Nothing on this Mac ever listens on a network port — the tunnel is an
+On the ChatGPT path nothing on this Mac listens on a network port — the tunnel is an
 outbound HTTPS connection this Mac makes out to OpenAI, and the server
-itself only speaks stdio to the local `tunnel-client` process. Any other MCP
+itself only speaks stdio to the local `tunnel-client` process. (The optional
+Gemini Web gateway is the one exception: it listens on `127.0.0.1` and
+publishes an HTTPS URL on your own domain. It is off unless you start it; see
+its [exposure warning](gateway/README.md#exposure-warning--read-this-first).) Any other MCP
 client (Claude Desktop, `mcp dev`, Codex CLI, ...) can talk to `server.py`
 the same way, without the tunnel, if it can spawn the process directly.
 
@@ -93,7 +98,9 @@ calls to the server or its tools.
 
 ## Security at a glance
 
-- **The tunnel is outbound-only** — nothing needs to be exposed to the internet.
+- **The ChatGPT tunnel is outbound-only** — nothing needs to be exposed to the internet. The optional Gemini
+  gateway is *not* outbound-only: it publishes a public HTTPS URL guarded by OAuth + an owner password, so run it
+  only while you need it ([details](gateway/README.md#exposure-warning--read-this-first)).
 - **The writable workspace defaults to this repo's own `workspace/` folder**
   (override with `V2_WORKSPACE`). Reads are *not* confined to it — `read_file`
   can read anywhere except a fixed list of protected paths (SSH/AWS/GPG keys,
@@ -256,6 +263,27 @@ keeps the tool list it discovered when it first connected, and won't pick up
 schema changes until you either start a new chat or hit **Refresh/Scan
 Tools** again in the app's settings.
 
+## Connect this server to Gemini Web (optional)
+
+Gemini's app can attach a remote MCP server (Settings > Connected apps > Custom apps), so the same `server.py`
+can serve Gemini as well. That needs a public HTTPS URL, which the ChatGPT tunnel does not provide, so this repo
+ships a small separate gateway in [`gateway/`](gateway/README.md):
+
+```mermaid
+flowchart LR
+    G["Gemini Web<br/>(Custom app)"] -->|HTTPS + OAuth 2.1| CF["Cloudflare Tunnel<br/>(your domain)"]
+    CF --> GW["oauth_gateway.py<br/>127.0.0.1:8780"]
+    R["relay_client.py"] -->|outbound WebSocket| GW
+    R -->|stdio| S["server.py<br/>(second Hands instance)"]
+```
+
+- **Same tools as ChatGPT**, all of them. Whoever holds a valid token can do what ChatGPT can do on this Mac, so
+  it is protected by an owner password (scrypt) + a consent page, PKCE, resource-bound tokens, rate limits, and it
+  keeps every gateway secret out of the Hands process environment. Run it only while you need it.
+- One extra package: `.venv/bin/python -m pip install "fastapi>=0.115"`; plus a domain on Cloudflare and `cloudflared`.
+- `gateway/stack_start.sh` / `gateway/stack_stop.sh` start and stop it; `/healthz` and `/ready` tell you it is really up.
+- Full steps: [gateway/README.md](gateway/README.md) (English), [docs/GEMINI_SETUP_TH.md](docs/GEMINI_SETUP_TH.md) (ไทย).
+
 ## One-click macOS launcher
 
 After the one-time setup above, use
@@ -349,11 +377,13 @@ flowchart LR
     H --> H1["MCP server อื่น<br/>ที่คุณ config เอง"]
 ```
 
-ไม่มีอะไรในเครื่อง Mac นี้เปิด listen พอร์ตเครือข่ายเลย — tunnel เป็นการ
+ในเส้นทาง ChatGPT ไม่มีอะไรในเครื่อง Mac นี้เปิด listen พอร์ตเครือข่ายเลย — tunnel เป็นการ
 เชื่อมต่อ HTTPS ขาออกจาก Mac ไปยัง OpenAI เท่านั้น และตัว server เองคุยกับ
 `tunnel-client` ผ่าน stdio ล้วนๆ MCP client ตัวอื่น (Claude Desktop, `mcp dev`,
 Codex CLI, ...) ก็คุยกับ `server.py` แบบเดียวกันได้โดยไม่ต้องผ่าน tunnel
-ถ้ามันสามารถ spawn process นี้ได้โดยตรง
+ถ้ามันสามารถ spawn process นี้ได้โดยตรง (ข้อยกเว้นเดียวคือ gateway ของ Gemini Web ที่เป็นทางเลือก:
+มัน listen ที่ `127.0.0.1` และเผยแพร่ URL HTTPS บนโดเมนของคุณ จะทำงานก็ต่อเมื่อคุณสั่งเปิดเอง ดู
+[คำเตือนเรื่องการเปิดสู่อินเทอร์เน็ต](gateway/README.md#exposure-warning--read-this-first))
 
 ## รายการ Tools
 
@@ -378,7 +408,9 @@ server หรือ tools
 
 ## ภาพรวมความปลอดภัย
 
-- **Tunnel เป็นขาออกเท่านั้น** — ไม่ต้องเปิดอะไรให้อินเทอร์เน็ตเข้าถึงเลย
+- **Tunnel ของ ChatGPT เป็นขาออกเท่านั้น** — ไม่ต้องเปิดอะไรให้อินเทอร์เน็ตเข้าถึงเลย ส่วน gateway ของ Gemini (ทางเลือก)
+  **ไม่ใช่ขาออกอย่างเดียว**: มันเผยแพร่ URL HTTPS สาธารณะที่กันด้วย OAuth + รหัสผ่านเจ้าของ จึงควรเปิดเฉพาะตอนใช้
+  ([รายละเอียด](gateway/README.md#exposure-warning--read-this-first))
 - **workspace ที่เขียนได้ default คือโฟลเดอร์ `workspace/` ในตัว repo เอง**
   (เปลี่ยนได้ด้วย `V2_WORKSPACE`) ส่วนการ**อ่าน**ไม่ได้จำกัดอยู่แค่ workspace —
   `read_file` อ่านได้ทั่วเครื่อง ยกเว้น path คุ้มครองตายตัว (SSH/AWS/GPG key,
@@ -533,6 +565,19 @@ docstring ใน `@mcp.tool()` ที่ `server.py`) ให้ restart tunnel (
 ขั้นตอน 4-5 หรือ one-click launcher) แล้วเปิดแชต**ใหม่** — แชตเดิมจะยังใช้
 รายการ tool ที่ค้นพบตอนเชื่อมต่อครั้งแรกอยู่ ไม่รับรู้การเปลี่ยน schema
 จนกว่าจะเปิดแชตใหม่ หรือกด **Refresh/Scan Tools** ใน settings ของ app อีกครั้ง
+
+## เชื่อม server นี้เข้ากับ Gemini Web (ไม่บังคับ)
+
+แอป Gemini ต่อ MCP server ระยะไกลได้ (Settings > Connected apps > Custom apps) จึงใช้ `server.py` ตัวเดียวกันกับ ChatGPT ได้
+แต่ต้องมี URL HTTPS สาธารณะ ซึ่ง tunnel ของ ChatGPT ไม่มี repo นี้จึงมี gateway แยกเล็กๆ ใน
+[`gateway/`](gateway/README.md):
+
+- **ได้ tool ชุดเดียวกับ ChatGPT ครบทุกตัว** ใครถือ token ที่ใช้ได้ = ทำกับ Mac เครื่องนี้ได้เท่า ChatGPT
+  จึงกันด้วยรหัสผ่านเจ้าของ (scrypt) + หน้า consent, PKCE, token ผูกกับ resource, rate limit และไม่ปล่อย secret ของ gateway
+  เข้า env ของ Hands เปิดเฉพาะตอนใช้
+- ต้องติดตั้งเพิ่มหนึ่งแพ็กเกจ: `.venv/bin/python -m pip install "fastapi>=0.115"` และมีโดเมนใน Cloudflare + `cloudflared`
+- `gateway/stack_start.sh` / `gateway/stack_stop.sh` เปิด/ปิด และดู `/healthz`, `/ready` ว่าขึ้นจริง
+- ขั้นตอนเต็ม: [docs/GEMINI_SETUP_TH.md](docs/GEMINI_SETUP_TH.md) (ไทย), [gateway/README.md](gateway/README.md) (English)
 
 ## One-click launcher บน macOS
 

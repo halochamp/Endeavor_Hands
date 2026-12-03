@@ -13,3 +13,4 @@
 - Model-facing tool descriptions live in the `@mcp.tool()` functions exposed by `server.py`; runtime descriptions and implementation must remain consistent.
 - Standard deterministic regression suite: `python3 -m unittest discover -s tests -v`.
 - Never weaken a guardrail merely to make a test or workflow easier.
+- `gateway/` (optional Gemini Web OAuth remote-MCP gateway) is separate from `server.py`: never import it from the server, keep every gateway secret out of the Hands process environment (`relay_client._hands_env`), and never add a gateway-control tool to `server.py` (a remote client must not control its own exposure). Gateway tests: `cd gateway && ../.venv/bin/python -m pytest -q tests` (needs `fastapi` and `pytest` in the venv).
