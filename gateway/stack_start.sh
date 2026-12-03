@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start gateway + relay + cloudflared in the BACKGROUND and return .
+# Start gateway + relay + cloudflared in the BACKGROUND and return.
 # Idempotent: a piece that already runs is left alone. Each piece logs to ~/.endeavor-hands-gateway/logs/.
 # Stop: ./stack_stop.sh
 set -euo pipefail
