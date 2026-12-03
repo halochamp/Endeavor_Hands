@@ -56,6 +56,7 @@ curl -s https://hands.<your-domain>/healthz     # {"ok":true,"bridge_connected":
 
 Logs: `~/.endeavor-hands-gateway/logs/` (`gateway.log`, `relay.log`, `cloudflared.log`). The tunnel exposes a loopback
 readiness endpoint: `curl http://127.0.0.1:20781/ready` is `200` only once it has really registered with Cloudflare.
+The tunnel connects to Cloudflare over IPv4 by default (flaky IPv6/QUIC paths made connections drop and requests hang); set `CLOUDFLARED_EDGE_IP_VERSION=auto` to let cloudflared choose.
 To run the three pieces in separate terminals instead: `./start_gateway.sh`, `./start_relay.sh`, `./start_cloudflared.sh`.
 
 ## Add it to Gemini
